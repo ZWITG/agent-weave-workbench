@@ -368,3 +368,9 @@ The first Legend, free as a prologue preview: live Leonardo's life in Renaissanc
 - The tabs, the pop-up stamps and the cell page follow the place. Activities become the prison's own yard: your cell, work, the courtyard, the grate and the door, with an escape that frees you or adds time.
 - Prison activities open with a drawn map of the place (the Stinche's floor plan, Newgate's wards, the qadi's courtyard, the galley from the side). Tap a room to jump to it. Each activity is an illustrated tile that shows what it gives and what it risks, with a chalk tally for the year.
 - The cell tab shows your years in chalk, the jailer's choice as two plates, and each way out as a lock with its chance, with the best one marked.
+
+## Renaissance pages: law, health, faith and news (28 Nov)
+- Crime and the law is a moonlit street: the drum under a lantern, five lanterns for heat, crimes chalked on a tavern slate with daggers for how hard they are punished, and your record nailed to the wall.
+- Health is the apothecary's shop: what ails you stands on the shelf as painted jars (tap one to treat it), the four humours are a wheel, the healers are labelled drawers, and the plague comes as a black-bordered warning.
+- Faith is a church window: each practice is a stained-glass pane that lights up when you keep it, under a rose window, with your standing as a bar of coloured glass.
+- The news is a proclamation pinned to a wooden board, with drop capitals, and older years pinned below as slips to read again.

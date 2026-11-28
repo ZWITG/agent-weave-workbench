@@ -4,16 +4,24 @@ import '../engine/currency.dart';
 import '../engine/era_justice.dart';
 import '../engine/eras.dart';
 import '../game_controller.dart';
-import '../theme.dart';
 import 'era_kit.dart';
+import 'era_scene.dart';
 
-/// Me → The law in an era life (Phase 2C): the denunciations against your
-/// name as heat, the crimes of the night streets with their sentences, the
-/// bribe that loses a denunciation, and your record. In Florence it is the
-/// tamburo, the drum where anyone can accuse anyone.
+/// Crime and the law in an era life (Phase 2C), opened from Activities:
+/// drawn as a moonlit street. The drum (or the lion's mouth) hangs under a
+/// lantern; heat is five lanterns lit as your name is dropped in it; the
+/// crimes of the night are chalked on a tavern slate with daggers for how
+/// hard they are punished; your record is a notice nailed to the wall.
 class EraLawScreen extends StatelessWidget {
   const EraLawScreen({super.key, required this.controller});
   final GameController controller;
+
+  static const _night = Color(0xFF1D1A24);
+  static const _gold = Color(0xFFE7B35A);
+  static const _text = Color(0xFFE9DCC0);
+  static const _muted = Color(0xFFB8AD98);
+  static const _chalk = Color(0xFFF0EAD8);
+  static const _red = Color(0xFFE76B4D);
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -32,143 +40,333 @@ class EraLawScreen extends StatelessWidget {
       final bribe = eraBribe(life, era);
       final inside = eraInsideOf(life);
       final ban = life.eraWorld['banished'] as Map?;
-      return EraPage(
-        life: life,
-        kicker: 'The law · ${life.city} ${life.year}',
-        title: drum == 'the tamburo'
-            ? 'The drum is listening'
-            : drum == "the lion's mouths"
-            ? "The lion's mouths"
-            : 'Your name and the law',
-        sub: court['drumAbout'] as String,
-        top: Column(
-          children: [
-            if (drum == 'the tamburo' || drum == "the lion's mouths")
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: SizedBox(
-                  height: 130,
-                  child: CustomPaint(
-                    size: const Size(150, 130),
-                    painter: _DrumPainter(
-                      ink: NF.text,
-                      paper: NF.surface,
-                      chalk: NF.orange,
-                      lion: drum != 'the tamburo',
-                    ),
-                  ),
-                ),
-              ),
-            EraMeter(value: heat),
-            const SizedBox(height: 6),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Heat $heat of 5 · ${eraCap(court['court'] as String)}',
-                style: NF.sora(13, color: NF.muted),
-              ),
-            ),
-          ],
-        ),
+      final drawn = drum == 'the tamburo' || drum == "the lion's mouths";
+      String? bribeLock() =>
+          lock ??
+          (heat == 0
+              ? 'Nothing against your name to lose.'
+              : life.money < bribe.cost
+              ? 'Needs ${moneyIn(bribe.cost, life.country)}.'
+              : life.usedActions.contains('era_bribe')
+              ? 'Not again this year.'
+              : null);
+      return EraScene(
+        background: _night,
+        ink: _text,
+        painter: const _NightPainter(),
         children: [
-          if (inside != null)
-            EraCard(
-              life: life,
-              title: inside['kind'] == 'galleys'
-                  ? 'On the galleys'
-                  : 'Held in ${inside['name']}',
-              note: 'See the Prison tab. The streets will wait.',
-              children: const [],
-            ),
-          if (eraHearingOf(life) != null)
-            EraCard(
-              life: life,
-              title: 'Your hearing',
-              note: 'It is waiting for you on the Life tab.',
-              children: const [],
-            ),
-          EraCard(
-            life: life,
-            title: curfew ? 'After curfew' : 'After dark',
-            note:
-                lock ??
-                'Each one adds heat. The more heat, the more eyes on you.',
+          sceneKicker('Crime and the law · ${life.city} ${life.year}', _gold),
+          const SizedBox(height: 2),
+          Text(
+            drum == 'the tamburo'
+                ? 'The drum is listening'
+                : drum == "the lion's mouths"
+                ? "The lion's mouths"
+                : 'Your name and the law',
+            style: sceneHand(42, const Color(0xFFF3D48A)),
+          ),
+          const SizedBox(height: 4),
+          Text(court['drumAbout'] as String, style: sceneFell(14.5, _text)),
+          SizedBox(
+            height: drawn ? 150 : 24,
+            child: drawn
+                ? Center(
+                    child: CustomPaint(
+                      size: const Size(150, 130),
+                      painter: _DrumPainter(
+                        ink: _gold,
+                        paper: const Color(0xFF3A2A18),
+                        chalk: _gold,
+                        lion: drum != 'the tamburo',
+                      ),
+                    ),
+                  )
+                : null,
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              for (final (i, cr) in eraCrimes(life, era).indexed)
-                EraRow(
-                  first: i == 0,
-                  title: cr.label,
-                  sub: cr.about,
-                  pill: switch (cr.heat) {
-                    1 => 'Low',
-                    2 => 'Medium',
-                    _ => 'High',
-                  },
-                  filled: cr.heat >= 3,
-                  lock:
-                      lock ??
-                      (life.usedActions.contains('era_crime_${cr.id}')
-                          ? 'Not again this year.'
-                          : null),
-                  onTap: () => eraRun(
-                    context,
-                    controller,
-                    cr.label,
-                    (l, e, rng) => commitEraCrime(l, e, cr.id, rng),
-                    icon: Icons.nightlight_round,
+              for (var i = 0; i < 5; i++)
+                Padding(
+                  padding: const EdgeInsets.only(right: 7),
+                  child: CustomPaint(
+                    size: const Size(26, 38),
+                    painter: _LanternPainter(lit: i < heat),
                   ),
                 ),
-              EraRow(
-                title: bribe.label,
-                sub:
-                    'Clears one denunciation · ${moneyIn(bribe.cost, life.country)}',
-                pill: '−1',
-                lock:
-                    lock ??
-                    (heat == 0
-                        ? 'Nothing against your name to lose.'
-                        : life.money < bribe.cost
-                        ? 'Needs ${moneyIn(bribe.cost, life.country)}.'
-                        : life.usedActions.contains('era_bribe')
-                        ? 'Not again this year.'
-                        : null),
-                onTap: () => eraRun(
-                  context,
-                  controller,
-                  'A word with a clerk',
-                  bribeEraClerk,
-                  icon: Icons.payments_outlined,
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  'Heat $heat of 5 · ${eraCap(court['court'] as String)}',
+                  style: sceneFell(13, _muted),
                 ),
               ),
             ],
           ),
-          EraCard(
-            life: life,
-            title: 'Your record',
-            note: record.isEmpty ? 'Nothing against your name.' : null,
-            children: [
-              for (final line in record.reversed.take(8))
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
-                  child: Text(
-                    '$line.',
-                    style: NF.sora(14, color: NF.soft, height: 1.35),
+          if (inside != null || eraHearingOf(life) != null) ...[
+            const SizedBox(height: 14),
+            PinnedNotice(
+              angle: 0.02,
+              child: Text(
+                inside != null
+                    ? (inside['kind'] == 'galleys'
+                          ? 'You are on the galleys. The streets will wait.'
+                          : 'You are held in ${inside['name']}. The streets will wait.')
+                    : 'Your hearing is waiting for you on the Life tab.',
+                style: sceneFell(14, const Color(0xFF3B2A1A)),
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFF2C2A2B),
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: const Color(0xFF6B4A2A), width: 4),
+              boxShadow: const [BoxShadow(color: Color(0x88000000), blurRadius: 18, offset: Offset(0, 6))],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(curfew ? 'Tonight, after curfew' : 'Tonight, after dark', style: sceneHand(29, _chalk)),
+                Text(
+                  lock ?? 'Each one adds heat. The more heat, the more eyes on you.',
+                  style: sceneFell(13, lock != null ? _red : _muted, italic: lock != null),
+                ),
+                const SizedBox(height: 4),
+                for (final cr in eraCrimes(life, era))
+                  _Deed(
+                    label: cr.label,
+                    about: cr.about,
+                    daggers: cr.heat.clamp(1, 3),
+                    lock:
+                        lock ??
+                        (life.usedActions.contains('era_crime_${cr.id}')
+                            ? 'Not again this year.'
+                            : null),
+                    onTap: () => eraRun(
+                      context,
+                      controller,
+                      cr.label,
+                      (l, e, rng) => commitEraCrime(l, e, cr.id, rng),
+                      icon: Icons.nightlight_round,
+                    ),
+                  ),
+                _Deed(
+                  label: bribe.label,
+                  about: 'Clears one denunciation · ${moneyIn(bribe.cost, life.country)}',
+                  daggers: 0,
+                  last: true,
+                  lock: bribeLock(),
+                  onTap: () => eraRun(
+                    context,
+                    controller,
+                    'A word with a clerk',
+                    bribeEraClerk,
+                    icon: Icons.payments_outlined,
                   ),
                 ),
-              if (ban != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    'Banished from ${ban['city']} until ${ban['until']}.',
-                    style: NF.sora(13, color: NF.orange),
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+          PinnedNotice(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Your record', style: sceneHand(26, const Color(0xFF7E2F1D))),
+                if (record.isEmpty)
+                  Text('Nothing against your name.', style: sceneFell(14, const Color(0xFF3B2A1A))),
+                for (final line in record.reversed.take(8))
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Text('$line.', style: sceneFell(14, const Color(0xFF3B2A1A))),
                   ),
-                ),
-            ],
+                if (ban != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      'Banished from ${ban['city']} until ${ban['until']}.',
+                      style: sceneFell(13.5, const Color(0xFFA3452E), italic: true),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       );
     },
   );
+}
+
+/// One crime chalked on the slate.
+class _Deed extends StatelessWidget {
+  const _Deed({
+    required this.label,
+    required this.about,
+    required this.daggers,
+    required this.lock,
+    required this.onTap,
+    this.last = false,
+  });
+  final String label;
+  final String about;
+  final int daggers;
+  final String? lock;
+  final VoidCallback onTap;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: lock == null,
+    label: '$label. ${lock ?? about}',
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: lock == null ? onTap : null,
+      child: Opacity(
+        opacity: lock == null ? 1 : 0.5,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            border: last
+                ? null
+                : Border(bottom: BorderSide(color: const Color(0xFFF0EAD8).withValues(alpha: 0.22))),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: sceneHand(22, const Color(0xFFF0EAD8))),
+                    Text(
+                      lock ?? about,
+                      style: sceneFell(12.5, const Color(0xFFB8AD98), italic: lock != null),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (daggers == 0)
+                const SceneChip('−1 heat', color: Color(0xFFE7B35A), ink: Color(0xFF1D1A24))
+              else
+                for (var i = 0; i < daggers; i++)
+                  CustomPaint(
+                    size: const Size(11, 26),
+                    painter: _DaggerPainter(red: daggers >= 3),
+                  ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _DaggerPainter extends CustomPainter {
+  const _DaggerPainter({required this.red});
+  final bool red;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    canvas.drawPath(
+      Path()
+        ..moveTo(w / 2, 0)
+        ..lineTo(w - 2, 15)
+        ..lineTo(2, 15)
+        ..close(),
+      Paint()..color = red ? const Color(0xFFE76B4D) : const Color(0xFFE9DCC0),
+    );
+    canvas.drawRect(Rect.fromLTWH(0, 15, w, 2.5), Paint()..color = const Color(0xFFE7B35A));
+    canvas.drawRect(Rect.fromLTWH(w / 2 - 1.8, 17.5, 3.6, 8), Paint()..color = const Color(0xFF8A6A2C));
+  }
+
+  @override
+  bool shouldRepaint(_DaggerPainter old) => old.red != red;
+}
+
+class _LanternPainter extends CustomPainter {
+  const _LanternPainter({required this.lit});
+  final bool lit;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final frame = Paint()
+      ..color = const Color(0xFF6B4A2A)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.4;
+    final body = RRect.fromRectAndRadius(Rect.fromLTWH(4, 8, size.width - 8, size.height - 14), const Radius.circular(4));
+    if (lit) {
+      canvas.drawCircle(body.center, 18, Paint()..color = const Color(0x33E7B35A));
+    }
+    canvas.drawRRect(body, Paint()..color = lit ? const Color(0xFFF3C86A) : const Color(0xFF3A3540));
+    canvas.drawRRect(body, frame);
+    canvas.drawLine(Offset(size.width / 2, 0), Offset(size.width / 2, 8), frame);
+    canvas.drawLine(Offset(0, size.height - 5), Offset(size.width, size.height - 5), frame..strokeWidth = 3);
+  }
+
+  @override
+  bool shouldRepaint(_LanternPainter old) => old.lit != lit;
+}
+
+/// The night: a moon, rooftops with a few lit windows, the drum's glow.
+class _NightPainter extends CustomPainter {
+  const _NightPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF1D1A24));
+    final moon = Offset(w - 40, 34);
+    canvas.drawCircle(moon, 26, Paint()..color = const Color(0xFFF3E6B8));
+    canvas.drawCircle(moon + const Offset(12, -6), 24, Paint()..color = const Color(0xFF1D1A24));
+    final roof = Paint()..color = const Color(0xFF141119);
+    canvas.drawPath(
+      Path()
+        ..moveTo(0, 330)
+        ..lineTo(0, 190)
+        ..lineTo(40, 190)
+        ..lineTo(40, 160)
+        ..lineTo(70, 160)
+        ..lineTo(70, 190)
+        ..lineTo(100, 190)
+        ..lineTo(100, 130)
+        ..lineTo(120, 110)
+        ..lineTo(140, 130)
+        ..lineTo(140, 330)
+        ..close(),
+      roof,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(w - 160, 330)
+        ..lineTo(w - 160, 170)
+        ..lineTo(w - 130, 170)
+        ..lineTo(w - 130, 150)
+        ..lineTo(w - 90, 150)
+        ..lineTo(w - 90, 170)
+        ..lineTo(w, 170)
+        ..lineTo(w, 330)
+        ..close(),
+      roof,
+    );
+    final win = Paint()..color = const Color(0xCCE7B35A);
+    canvas.drawRect(const Rect.fromLTWH(56, 205, 10, 14), win);
+    canvas.drawRect(Rect.fromLTWH(w - 120, 195, 10, 14), win..color = const Color(0x99E7B35A));
+    canvas.drawCircle(
+      Offset(w / 2, 260),
+      110,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [const Color(0xFFE7B35A).withValues(alpha: 0.14), const Color(0x00E7B35A)],
+        ).createShader(Rect.fromCircle(center: Offset(w / 2, 260), radius: 110)),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_NightPainter old) => false;
 }
 
 /// The tamburo, drawn in ink: a drum with a slot and a folded letter going
