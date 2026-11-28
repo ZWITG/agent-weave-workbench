@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'game_controller.dart';
 import 'theme.dart';
+import 'ui/era_prison_look.dart' show eraPrisonLookFor;
 import 'ui/legend_look.dart';
 import 'ui/intro.dart';
 import 'ui/hub_screen.dart';
@@ -50,11 +51,11 @@ class RelivableApp extends StatelessWidget {
     // In the upper echelon it wears Gilded (black and molten gold).
     NF.look(
       prison: l != null && l.alive && l.prison != null,
-      rich: l != null && l.alive && upperEchelon(l),
+      rich: l != null && l.alive && upperEchelon(l) && eraPrisonLookFor(l) == null,
       // Wealth › Real estate wears Sunset Strip while it is open.
       sunset: l != null && l.alive && controller.sunsetLook,
       // Activities › Crime and crime scenes wear Back Alley.
-      alley: l != null && l.alive && controller.alleyLook,
+      alley: l != null && l.alive && controller.alleyLook && eraPrisonLookFor(l) == null,
       // Special careers wear their own look (career_curtain.dart).
       career: controller.profile.careerLooks ? careerLookId(l) : null,
       // A Legend life wears its Legend's look (ui/legend_look.dart).

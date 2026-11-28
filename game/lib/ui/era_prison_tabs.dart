@@ -5,17 +5,12 @@ import '../engine/era_justice.dart';
 import '../engine/eras.dart';
 import '../game_controller.dart';
 import '../theme.dart';
+import '../engine/era_prison_life.dart' show eraPrisonStyle;
 import 'era_kit.dart';
+import 'era_prison_look.dart' show EraCellWindow;
 
-/// While an era life is held (Phase 2C), its tabs become Life, Prison,
-/// Visitors and Me, in the life's own look: the Stinche, Newgate, Tor di
-/// Nona, the debtors' ward or the galleys.
-const eraInsideDestinations = <(IconData, IconData, String)>[
-  (Icons.edit_note_outlined, Icons.edit_note, 'Life'),
-  (Icons.lock_outline, Icons.lock, 'Prison'),
-  (Icons.groups_outlined, Icons.groups, 'Visitors'),
-  (Icons.menu_book_outlined, Icons.menu_book, 'Me'),
-];
+/// The pages of an era life held in prison or on the galleys (Phase 2C),
+/// worn in that prison's look (era_prison_look.dart).
 
 class EraPrisonTab extends StatelessWidget {
   const EraPrisonTab({super.key, required this.controller});
@@ -50,6 +45,10 @@ class EraPrisonTab extends StatelessWidget {
           ? 'At the oar'
           : 'Inside ${name.startsWith('the ') ? name : name}',
       sub: sub,
+      top: EraCellWindow(
+        style: eraPrisonStyle(life, era) ?? 'stone',
+        served: life.year - (m['since'] as int? ?? life.year),
+      ),
       children: [
         if (kind != 'galleys')
           EraCard(

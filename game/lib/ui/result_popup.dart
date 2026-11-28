@@ -5,6 +5,7 @@ import '../sound.dart';
 import '../theme.dart';
 import 'back_alley.dart' show CrimeStamp, crimeStamp;
 import 'career_marks.dart';
+import 'era_prison_look.dart' show activeEraPrison, EraPrisonStampMark;
 import 'yard_time.dart';
 import 'outcome_card.dart';
 import 'widgets.dart';
@@ -120,6 +121,8 @@ class _ResultCard extends StatelessWidget {
     final color = toneColor(tone);
     // Inside, results come back as a stamped report on the block's paper.
     final inside = NF.prison;
+    // Held in an era prison: the place's own stamp (era_prison_look.dart).
+    final held = activeEraPrison;
     final stamp = inside ? (prisonStamp(text) ?? 'LOGGED') : null;
     // On the Crime page, results come back as case notes with a stamp.
     final alley = !inside && NF.alley;
@@ -172,6 +175,13 @@ class _ResultCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (held != null) ...[
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: EraPrisonStampMark(held),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                       if (inside) ...[
                         Row(
                           children: [

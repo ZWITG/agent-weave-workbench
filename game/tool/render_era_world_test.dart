@@ -10,9 +10,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:relivable/engine/legends.dart' show visibleChoices;
 import 'package:relivable/game_controller.dart';
+import 'package:relivable/engine/models.dart' show FeedEntry;
 import 'package:relivable/main.dart';
 import 'package:relivable/sound.dart';
 import 'package:relivable/ui/career_curtain.dart';
+import 'package:relivable/ui/era_law_screen.dart';
 import 'package:relivable/ui/intro.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -103,6 +105,13 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
   }
 
+  Future<void> law(WidgetTester t, GameController c) async {
+    Navigator.of(t.element(find.byType(Scaffold).first)).push(
+      MaterialPageRoute(builder: (_) => EraLawScreen(controller: c)),
+    );
+    await t.pump(const Duration(milliseconds: 500));
+  }
+
   Future<void> me(WidgetTester t, String tile) async {
     await _tab(t, 4);
     await t.tap(find.text(tile).first);
@@ -136,7 +145,7 @@ void main() {
   testWidgets('Leonardo: The law', (t) async {
     final (c, key) = await leo(t, h: 1500);
     await show(t, c, key);
-    await me(t, 'Crime and the law');
+    await law(t, c);
     await _shot(t, key, '03_leonardo_law');
     await t.pump(const Duration(seconds: 10));
   });
@@ -252,7 +261,7 @@ void main() {
     await ordinary(t, c, 'fez', 1500, 22, city: 'Fez');
     c.life!.eraWorld['heat'] = 1;
     await show(t, c, key);
-    await me(t, 'Crime and the law');
+    await law(t, c);
     await _shot(t, key, '10_fez_law');
     await t.pump(const Duration(seconds: 10));
   });
@@ -293,5 +302,76 @@ void main() {
     await t.pump(const Duration(milliseconds: 600));
     await _shot(t, key, '14_venice_avvisi');
     await t.pump(const Duration(seconds: 10));
+  });
+
+  // The prison takeover: Life, the cell and the activities, per place.
+  Future<void> held(
+    WidgetTester t,
+    GameController c,
+    GlobalKey key,
+    String prefix,
+    Map<String, dynamic> inside,
+  ) async {
+    c.life!.eraWorld['inside'] = {
+      'debt': 0,
+      'fed': true,
+      'since': c.life!.year - 1,
+      ...inside,
+    };
+    c.life!.feed.add(FeedEntry(c.life!.age, 'You were taken to ${inside['name']}.', kind: 'milestone'));
+    c.notifyListeners();
+    await show(t, c, key);
+    await _shot(t, key, '${prefix}_life');
+    await _tab(t, 1);
+    await _shot(t, key, '${prefix}_cell');
+    await _tab(t, 0);
+    await t.tap(find.textContaining('What do you want').first, warnIfMissed: false);
+    await t.pump(const Duration(milliseconds: 600));
+    await _shot(t, key, '${prefix}_activities');
+    await t.pump(const Duration(seconds: 10));
+  }
+
+  testWidgets('Held: the Stinche', (t) async {
+    final (c, key) = await leo(t, h: 1100);
+    await held(t, c, key, '20_stinche', {
+      'kind': 'prison',
+      'name': 'the Stinche',
+      'left': 2,
+      'why': 'a brawl on the Ponte Vecchio',
+    });
+  });
+
+  testWidgets('Held: Newgate', (t) async {
+    final (c, key) = await _app(t, h: 1100);
+    await ordinary(t, c, 'england', 1570, 24, city: 'London');
+    await held(t, c, key, '21_newgate', {
+      'kind': 'debt',
+      'name': 'the Counter',
+      'left': 0,
+      'debt': 9,
+      'why': 'a debt to a draper',
+    });
+  });
+
+  testWidgets('Held: the qadi\'s prison', (t) async {
+    final (c, key) = await _app(t, h: 1100);
+    await ordinary(t, c, 'fez', 1500, 22, city: 'Fez');
+    await held(t, c, key, '22_fez', {
+      'kind': 'prison',
+      'name': 'the qadi\'s prison',
+      'left': 1,
+      'why': 'theft in the souk',
+    });
+  });
+
+  testWidgets('Held: the galleys', (t) async {
+    final (c, key) = await _app(t, h: 1100);
+    await ordinary(t, c, 'venice', 1540, 24, city: 'Venice');
+    await held(t, c, key, '23_galleys', {
+      'kind': 'galleys',
+      'name': 'the galleys of Venice',
+      'left': 3,
+      'why': 'smuggling salt',
+    });
   });
 }

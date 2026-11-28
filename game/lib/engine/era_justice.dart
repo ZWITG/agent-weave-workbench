@@ -569,6 +569,21 @@ String askToVisit(Life l, Npc n, Random rng) {
   return '${n.name.split(' ').first} came with bread and news from outside.';
 }
 
+/// Walks out free (a bribe that took the last year off).
+void eraRelease(Life l) => _release(l);
+
+/// Adds a line to your record.
+void eraNote(Life l, String line) => _record(l, line);
+
+/// Over the wall: free, but every officer knows your name.
+void eraEscaped(Life l, String from) {
+  l.eraWorld.remove('inside');
+  _heat(l, 5);
+  l.eraWorld['lastCrime'] = l.year;
+  _record(l, 'escaped from $from');
+  l.feed.add(FeedEntry(l.age, 'You escaped from $from.', kind: 'milestone'));
+}
+
 void _release(Life l) {
   final m = eraInsideOf(l);
   l.eraWorld.remove('inside');

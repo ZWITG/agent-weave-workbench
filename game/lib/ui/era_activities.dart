@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../engine/actions.dart' show ActionResult;
 import '../engine/era_activities.dart';
+import '../engine/era_justice.dart' show eraInside;
 import '../engine/era_wealth.dart';
 import '../engine/eras.dart';
 import '../engine/models.dart';
@@ -11,6 +12,7 @@ import '../game_controller.dart';
 import 'era_art.dart';
 import 'era_law_screen.dart';
 import 'era_market_screen.dart';
+import 'era_prison_look.dart';
 import 'journey.dart';
 import 'minigames.dart';
 import 'result_popup.dart';
@@ -81,6 +83,10 @@ class _EraActivitiesPanelState extends State<EraActivitiesPanel> {
     builder: (context, _) {
       final life = controller.life!;
       final era = eraRegistry[life.era]!;
+      // Held, the activities are the prison's own (era_prison_look.dart).
+      if (eraInside(life)) {
+        return EraYardPanel(controller: controller, scroll: widget.scroll);
+      }
       // The same activity can appear once per place (several rows of data);
       // show each id once.
       final seen = <String>{};

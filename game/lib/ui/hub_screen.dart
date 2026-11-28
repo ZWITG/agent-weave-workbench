@@ -4,9 +4,10 @@ import 'era_faith_screen.dart';
 import 'era_health_screen.dart';
 import 'era_law_screen.dart';
 import 'era_news_screen.dart';
+import 'era_prison_look.dart';
 import 'era_prison_tabs.dart';
 import 'era_wealth_tab.dart';
-import '../engine/era_justice.dart' show eraInside, eraHeat;
+import '../engine/era_justice.dart' show eraInside;
 import '../engine/era_faith.dart' show eraFaithName;
 import '../engine/era_health.dart' show eraIllnesses;
 import '../engine/eras.dart' show eraRegistry;
@@ -84,7 +85,7 @@ class _HubScreenState extends State<HubScreen> {
     // An era life held in prison or on the galleys (era_prison_tabs.dart).
     final l = c.life;
     if (l != null && l.era != null && eraInside(l)) {
-      return eraInsideDestinations;
+      return eraInsideDestinationsFor(eraPrisonStyleOf(l));
     }
     // A Legend keeps the five tabs, drawn with its own icons.
     final look = activeLegendLook;
@@ -167,7 +168,9 @@ class _HubScreenState extends State<HubScreen> {
       constraints: BoxConstraints(maxWidth: wide ? 720 : 560),
       child: Column(
         children: [
-          if (NF.prison)
+          if (activeEraPrison != null)
+            EraPrisonStrip(style: activeEraPrison!)
+          else if (NF.prison)
             const FenceStrip()
           else if (NF.gilded)
             const GoldSeam()
@@ -247,11 +250,17 @@ class _HubScreenState extends State<HubScreen> {
         ),
       );
     }
+    final held = activeEraPrison;
     return Scaffold(
       backgroundColor: NF.bg,
-      body: GlowBackground(
-        child: SafeArea(bottom: false, child: Center(child: game)),
-      ),
+      body: held != null
+          ? EraPrisonBackdrop(
+              style: held,
+              child: SafeArea(bottom: false, child: Center(child: game)),
+            )
+          : GlowBackground(
+              child: SafeArea(bottom: false, child: Center(child: game)),
+            ),
       // On an iPhone home-screen web app the home indicator sits over the
       // bottom of the page, so the tabs get a little room below them.
       bottomNavigationBar: Container(
@@ -1808,17 +1817,6 @@ class _MeTabState extends State<_MeTab> {
               : 'Healers and humours',
           about: 'What ails you, the healers of your city and the plague',
           alert: eraIllnesses(life).isNotEmpty,
-          dim: false,
-        ),
-        (
-          id: 'law',
-          icon: Icons.gavel_rounded,
-          label: 'Crime and the law',
-          status: eraHeat(life) == 0
-              ? 'Nothing against you'
-              : 'Heat ${eraHeat(life)} of 5',
-          about: 'Crimes to commit, denunciations, heat and your record',
-          alert: eraHeat(life) >= 3,
           dim: false,
         ),
         (

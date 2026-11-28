@@ -361,3 +361,8 @@ The first Legend, free as a prologue preview: live Leonardo's life in Renaissanc
 
 ## Renaissance pages with a look of their own (28 Nov)
 - Every era page is now its own Renaissance object instead of the same cards: Wealth is a counting-house ledger (a coin stack, money in and out, banks as wax seals, ventures as a voyage on a map), Activities is a city broadsheet with the season's feast as a woodcut, the market is a striped stall with goods on wooden shelves and "YOURS" stamps, Homes is an ink drawing of your street with your flag on your house, the Great Houses hang as heraldic banners in a dark hall, and People is a red portrait wall with sealed letters.
+
+## Renaissance prisons and crime (28 Nov)
+- Crime is easy to find: Activities has a Crime filter with "Crime and the night streets", which opens the crime page. The Me tab no longer has a law card.
+- Being held in an era life now changes the whole game, like being locked up in a modern life, in the look of that place: the Stinche's stone and candlelight, Newgate's soot and iron, the qadi's mud brick and zellige, or the galley's deck and sea.
+- The tabs, the pop-up stamps and the cell page follow the place. Activities become the prison's own yard: your cell, work, the courtyard, the grate and the door, with an escape that frees you or adds time.

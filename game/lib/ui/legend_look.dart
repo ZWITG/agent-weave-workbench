@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../engine/legends.dart';
 import '../engine/models.dart';
 import '../theme.dart';
+import 'era_prison_look.dart';
 
 /// A Legend's own look (Legends plan §3.5, approved mockups): palette,
 /// fonts, card frame, motif and nav icons. It is worn on every screen of
@@ -90,12 +91,16 @@ const legendLooks = <String, LegendLook>{'leonardo': leonardoCodex};
 
 /// The look of a Legend life, or null in any other life.
 LegendLook? legendLookFor(Life? l) {
+  // Held in an era prison, any era life wears that prison's look.
+  final held = eraPrisonLookFor(l);
+  if (held != null) return held;
   final legend = legendRegistry[l?.legendId];
   return legend == null ? null : legendLooks[legend.look];
 }
 
 /// The look being worn right now (set with NF.look).
-LegendLook? get activeLegendLook => legendLooks[NF.legend];
+LegendLook? get activeLegendLook =>
+    legendLooks[NF.legend] ?? eraPrisonLooks[NF.legend];
 
 /// A Legend's card: paper with an ink rule and a second hairline frame
 /// inside it, as in the mockups.
