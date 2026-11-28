@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'era_house_screens.dart';
+
 import '../engine/dynasty.dart';
+import '../engine/era_dynasty.dart';
 import '../engine/legends.dart';
 import '../engine/lifespan.dart';
 import '../engine/models.dart';
@@ -300,6 +303,10 @@ class RecapScreen extends StatelessWidget {
                   if (life.era == null) ...[
                     _dynasty(context, life),
                     const SizedBox(height: 10),
+                  ] else ...[
+                    // Beyond Time: the house goes on in the same timeline.
+                    _eraHouse(context, life),
+                    const SizedBox(height: 10),
                   ],
                   // A Legend's timeline can become the modern world's
                   // history (past.dart): its house, feuds and inventions.
@@ -426,6 +433,32 @@ class RecapScreen extends StatelessWidget {
       ],
     ),
   );
+
+  /// Beyond Time: continue the house as an heir in the same timeline, or
+  /// why it can't go on (the era's end, 40 generations).
+  Widget _eraHouse(BuildContext context, Life life) {
+    if (!controller.beyondTimeOpen) return const SizedBox.shrink();
+    final blocked = controller.eraHeirBlocked();
+    if (blocked != null) {
+      return NFCard(child: Text(blocked, style: NF.sora(14, color: NF.soft)));
+    }
+    final house = eraHouseOf(life, controller.engine?.timeline);
+    return FilledButton.icon(
+      style: primaryButton().copyWith(
+        minimumSize: const WidgetStatePropertyAll(Size.fromHeight(56)),
+      ),
+      icon: const Icon(Icons.account_tree_rounded),
+      label: Text(
+        'Continue $house · Generation ${life.generation + 1} of $eraGenerationCap',
+        textAlign: TextAlign.center,
+      ),
+      onPressed: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => EraHeirScreen(controller: controller),
+        ),
+      ),
+    );
+  }
 
   /// Continue as an heir, or the dynasty's end (plan GE-001/003).
   Widget _dynasty(BuildContext context, Life life) {

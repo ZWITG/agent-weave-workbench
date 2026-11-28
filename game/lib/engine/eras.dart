@@ -18,6 +18,7 @@ import 'era_people.dart';
 import 'era_wealth.dart';
 import 'models.dart';
 import 'storylet.dart';
+import 'era_dynasty.dart' show eraFamilyYear;
 import 'timeline.dart';
 
 /// Every era file in assets/eras, in load order.
@@ -744,6 +745,8 @@ List<String> eraYear(Life life, EraRules era, Timeline t, Random rng) {
   out.addAll(eraHomesYear(life, era, rng));
   out.addAll(eraHousesYear(life, era));
   out.addAll(eraPeopleYear(life, era, rng));
+  // Children, and money held by a guardian (era_dynasty.dart).
+  out.addAll(eraFamilyYear(life, era, rng));
   return out;
 }
 

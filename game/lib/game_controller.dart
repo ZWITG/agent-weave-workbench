@@ -9,6 +9,7 @@ import 'engine/migration.dart' as migration;
 import 'engine/actions.dart';
 import 'engine/careers.dart';
 import 'engine/dynasty.dart';
+import 'engine/era_dynasty.dart';
 import 'engine/engine.dart';
 import 'engine/eras.dart';
 import 'engine/legends.dart';
@@ -280,6 +281,98 @@ class GameController extends ChangeNotifier {
     lastOutcome = null;
     _save();
     notifyListeners();
+  }
+
+  /// Beyond Time 3A: found a house in the era's first year. The charter
+  /// (era_charter_screen.dart) picks the place, the family you are born
+  /// into, your name and the house's name.
+  void foundHouse({
+    required String region,
+    required int status,
+    required String gender,
+    required String firstName,
+    required String surname,
+    String era = 'renaissance',
+    int? seed,
+  }) {
+    final rules = eraRegistry[era]!;
+    final s = seed ?? Random().nextInt(1 << 30);
+    final house = eraHouseName(rules, region, surname);
+    final t = Timeline(
+      id: '${era}_${DateTime.now().millisecondsSinceEpoch}',
+      era: era,
+      startYear: rules.from,
+      house: house,
+    );
+    engine!.timeline = t;
+    final l = startTimelineLife(
+      rules,
+      t,
+      seed: s,
+      year: rules.from,
+      regionId: region,
+      status: status,
+      gender: gender,
+      firstName: firstName,
+      surname: surname,
+    )
+      ..difficulty = profile.difficulty
+      ..ironman = profile.ironman;
+    l.eraWorld['house'] = house;
+    t.log.add('${rules.from}: $house was founded in ${l.city}.');
+    life = l;
+    _snapshots.clear();
+    pendingEvent = null;
+    lastOutcome = null;
+    _save();
+    notifyListeners();
+  }
+
+  /// Who can carry the house on when an era life ends.
+  List<EraHeir> eraHeirs() {
+    final l = life;
+    final era = eraRegistry[l?.era];
+    if (l == null || era == null) return const [];
+    return eraHeirsOf(l, era);
+  }
+
+  /// Why the house can't go on (the era's end, the cap), or null.
+  String? eraHeirBlocked() {
+    final l = life;
+    final era = eraRegistry[l?.era];
+    if (l == null || era == null || engine?.timeline == null) {
+      return 'This life has no house to carry on.';
+    }
+    return eraHeirLock(l, era);
+  }
+
+  /// Continues the house as [heir] in the same Timeline. With [leap], a
+  /// young heir's childhood is skipped and the Chronicle of those years
+  /// is returned.
+  List<EraChronicleLine> continueEraHeir(EraHeir heir, {bool leap = false}) {
+    final old = life!;
+    final era = eraRegistry[old.era]!;
+    final t = engine!.timeline!;
+    final next = eraHeirLife(old, heir, era, t);
+    final chronicle = leap ? eraLeap(next, era, t) : <EraChronicleLine>[];
+    life = next;
+    pendingEvent = null;
+    lastOutcome = null;
+    _snapshots.clear();
+    _save();
+    notifyListeners();
+    return chronicle;
+  }
+
+  /// Beyond Time is for playtesters until store purchases exist: a code in
+  /// Settings switches it on.
+  bool get beyondTimeOpen => profile.beyondTime || kDebugMode;
+
+  /// Checks a playtester code; true when it opened Beyond Time.
+  bool tryPlaytesterCode(String code) {
+    if (code.trim().toUpperCase() != beyondTimeCode) return false;
+    updateProfile((p) => p.beyondTime = true);
+    return true;
   }
 
   /// Places a timeline life can travel to this year (eras.dart), or none

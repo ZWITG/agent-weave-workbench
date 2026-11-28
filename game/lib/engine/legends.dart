@@ -113,6 +113,7 @@ class Legend {
     required this.fates,
     required this.storylets,
     this.house,
+    this.heirs = const [],
     this.npcs = const [],
     this.stats = const {},
     this.money = 0,
@@ -141,6 +142,10 @@ class Legend {
 
   /// The house name the past bridge carries into the modern world.
   final String? house;
+
+  /// Real people who could carry the house on when the Legend has no
+  /// children (Beyond Time, era_dynasty.dart): Melzi and Salaì.
+  final List<Map<String, dynamic>> heirs;
   final String gender;
   final int birthYear;
 
@@ -185,6 +190,10 @@ class Legend {
       firstName: j['firstName'],
       surname: j['surname'],
       house: j['house'],
+      heirs: [
+        for (final h in (j['heirs'] as List?) ?? const [])
+          Map<String, dynamic>.from(h),
+      ],
       gender: j['gender'] ?? 'male',
       birthYear: j['birthYear'],
       deathYear: j['deathYear'],
@@ -296,6 +305,10 @@ Life startTimelineLife(
   int? seed,
   int? year,
   String? regionId,
+  int? status,
+  String? gender,
+  String? firstName,
+  String? surname,
 }) {
   final s = seed ?? Random().nextInt(1 << 30);
   final rng = Random(s);
@@ -305,13 +318,20 @@ Life startTimelineLife(
       ? era.region(regionId)
       : open[rng.nextInt(open.length)];
   String pick(List<String> l) => l[rng.nextInt(l.length)];
-  final g = rng.nextBool() ? 'female' : 'male';
+  final coin = rng.nextBool() ? 'female' : 'male';
+  final g = gender ?? coin;
   final male = region.maleIn(born), female = region.femaleIn(born);
+  final first = pick(g == 'female' ? female : male);
+  final family = pick(region.surnames);
   final life =
       Life(
           seed: s,
-          firstName: pick(g == 'female' ? female : male),
-          surname: pick(region.surnames),
+          firstName: (firstName?.trim().isNotEmpty ?? false)
+              ? firstName!.trim()
+              : first,
+          surname: (surname?.trim().isNotEmpty ?? false)
+              ? surname!.trim()
+              : family,
           gender: g,
           country: region.nameIn(born),
           city: pick(region.citiesIn(born)),
@@ -336,7 +356,7 @@ Life startTimelineLife(
         )
         ..era = era.id
         ..timelineId = t.id;
-  eraBirth(life, era, rng);
+  eraBirth(life, era, rng, status: status);
   eraFaithAtBirth(life, era, Random(s ^ 0xFA17));
   life.feed.add(
     FeedEntry(

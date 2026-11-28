@@ -4,6 +4,9 @@
 /// First release: every Plus feature is free until store purchases exist.
 const plusForEveryone = true;
 
+/// The playtester code that opens Beyond Time before the store exists.
+const beyondTimeCode = 'VESPRI1450';
+
 class Profile {
   Profile();
 
@@ -26,6 +29,10 @@ class Profile {
   /// there is no store purchase yet (Phase 2), so nobody hits a paywall
   /// they cannot pay.
   bool get plus => plusForEveryone || plusTest;
+
+  /// Beyond Time (found a house, heirs in timelines) for playtesters,
+  /// opened with [beyondTimeCode] in Settings until store purchases exist.
+  bool beyondTime = false;
 
   /// Default difficulty for new lives.
   String difficulty = 'normal';
@@ -71,6 +78,7 @@ class Profile {
     'textScale': textScale,
     'hidden': hidden.toList(),
     'plusTest': plusTest,
+    'beyondTime': beyondTime,
     'difficulty': difficulty,
     'ironman': ironman,
     'colourMode': colourMode,
@@ -99,6 +107,7 @@ class Profile {
     ..textScale = (j['textScale'] as num?)?.toDouble() ?? 1.0
     ..hidden.addAll(List<String>.from(j['hidden'] ?? []))
     ..plusTest = j['plusTest'] ?? false
+    ..beyondTime = j['beyondTime'] ?? false
     ..difficulty = j['difficulty'] ?? 'normal'
     ..ironman = j['ironman'] ?? false
     ..colourMode = j['colourMode'] ?? 'default'

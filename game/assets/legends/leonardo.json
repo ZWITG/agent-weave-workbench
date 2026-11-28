@@ -7,6 +7,10 @@
   "firstName": "Leonardo",
   "surname": "da Vinci",
   "house": "da Vinci",
+  "heirs": [
+    {"id": "melzi", "name": "Francesco Melzi", "surname": "Melzi", "role": "Apprentice", "birthYear": 1491, "died": 1570, "bond": 85, "note": "Your pupil from Milan. He kept every page of your notebooks."},
+    {"id": "salai", "name": "Gian Giacomo Caprotti", "surname": "Caprotti", "role": "Apprentice", "birthYear": 1480, "died": 1524, "bond": 70, "note": "Salaì, the little devil. A thief, a liar, and like a son."}
+  ],
   "gender": "male",
   "birthYear": 1452,
   "deathYear": 1519,

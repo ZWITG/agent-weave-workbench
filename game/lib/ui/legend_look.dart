@@ -87,7 +87,46 @@ const leonardoCodex = LegendLook(
   ],
 );
 
-const legendLooks = <String, LegendLook>{'leonardo': leonardoCodex};
+/// Vellum: the house book of an ordinary era life (Beyond Time 3A). Worn
+/// on the death page, where the house goes on to an heir, so the end of
+/// an era life never falls back to the modern look.
+const houseVellum = LegendLook(
+  id: 'vellum',
+  name: 'Vellum',
+  palette: NFPalette(
+    bg: Color(0xFFEFE3C9),
+    surface: Color(0xFFF6EDD8),
+    surface2: Color(0xFFE6D6B2),
+    card: Color(0xFFF7EEDA),
+    nav: Color(0xFFE6D6B2),
+    border: Color(0x662A1D12),
+    borderStrong: Color(0xFF2A1D12),
+    text: Color(0xFF2A1D12),
+    muted: Color(0xFF6B5638),
+    soft: Color(0xFF4A3826),
+    blue: Color(0xFF8B2A1A),
+    orange: Color(0xFF2A1D12),
+  ),
+  bodyFont: 'IMFellDWPica',
+  handFont: 'Caveat',
+  cardTop: Color(0xFFF8F0DD),
+  cardBottom: Color(0xFFEADCBB),
+  ink: Color(0xFF2A1D12),
+  accent: Color(0xFF8B2A1A),
+  motif: 'domus · nomen · memoria',
+  nav: [
+    (Icons.edit_note_outlined, Icons.edit_note),
+    (Icons.groups_outlined, Icons.groups),
+    (Icons.settings_outlined, Icons.settings),
+    (Icons.toll_outlined, Icons.toll),
+    (Icons.menu_book_outlined, Icons.menu_book),
+  ],
+);
+
+const legendLooks = <String, LegendLook>{
+  'leonardo': leonardoCodex,
+  'vellum': houseVellum,
+};
 
 /// The look of a Legend life, or null in any other life.
 LegendLook? legendLookFor(Life? l) {
@@ -95,7 +134,13 @@ LegendLook? legendLookFor(Life? l) {
   final held = eraPrisonLookFor(l);
   if (held != null) return held;
   final legend = legendRegistry[l?.legendId];
-  return legend == null ? null : legendLooks[legend.look];
+  if (legend != null) return legendLooks[legend.look];
+  // An heir of a Legend's house keeps that Legend's look (Beyond Time).
+  final house = legendLooks[l?.eraWorld['look']];
+  if (house != null) return house;
+  // An ordinary era life ends on the house book, not the modern look.
+  if (l != null && l.era != null && !l.alive) return houseVellum;
+  return null;
 }
 
 /// The look being worn right now (set with NF.look).

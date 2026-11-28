@@ -419,9 +419,9 @@ void _gainReads(Life l, List<String> gives) {
 }
 
 /// Sets birth status, legitimacy and a family trade for an ordinary life.
-void eraBirth(Life l, EraRules era, Random rng) {
+void eraBirth(Life l, EraRules era, Random rng, {int? status}) {
   final roll = rng.nextDouble();
-  final status = roll < 0.3 ? 0 : (roll < 0.7 ? 1 : (roll < 0.94 ? 2 : 3));
+  status ??= roll < 0.3 ? 0 : (roll < 0.7 ? 1 : (roll < 0.94 ? 2 : 3));
   l.eraPath
     ..['status'] = status
     ..['illegit'] = rng.nextDouble() < 0.04;

@@ -14,6 +14,7 @@ class Timeline {
     int? year,
     int? seed,
     this.legendId,
+    this.house,
     Map<String, int>? facts,
     Map<String, int>? currents,
     List<String>? log,
@@ -35,6 +36,10 @@ class Timeline {
 
   /// The Legend this timeline was started with, if any.
   final String? legendId;
+
+  /// The house this timeline follows (Beyond Time, era_dynasty.dart):
+  /// "Casa Vespri". Set when a house is founded or first goes on to an heir.
+  String? house;
 
   /// World facts: what is true in this history and since when
   /// ("milan_holds_1499" -> 1499). Rewritten turning points write here.
@@ -68,6 +73,7 @@ class Timeline {
     'year': year,
     'seed': seed,
     if (legendId != null) 'legendId': legendId,
+    if (house != null) 'house': house,
     'facts': facts,
     'currents': currents,
     'log': log,
@@ -80,6 +86,7 @@ class Timeline {
     year: j['year'],
     seed: j['seed'],
     legendId: j['legendId'],
+    house: j['house'],
     facts: Map<String, int>.from(j['facts'] ?? const {}),
     currents: Map<String, int>.from(j['currents'] ?? const {}),
     log: List<String>.from(j['log'] ?? const []),

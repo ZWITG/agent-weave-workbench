@@ -391,6 +391,27 @@ class SettingsScreen extends StatelessWidget {
                   (v) => controller.updateProfile((p) => p.plusTest = v),
                 ),
               ],
+              const _Head('Playtesting'),
+              ListTile(
+                title: Text(
+                  controller.profile.beyondTime
+                      ? 'Beyond Time is open'
+                      : 'Playtester code',
+                  style: NF.sora(15, weight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  controller.profile.beyondTime
+                      ? 'Found a house in 1450 from the New Life screen.'
+                      : 'Have a code from the developer? Enter it here.',
+                  style: NF.sora(12, color: NF.muted),
+                ),
+                trailing: controller.profile.beyondTime
+                    ? const Icon(Icons.check_circle_rounded)
+                    : const Icon(Icons.chevron_right_rounded),
+                onTap: controller.profile.beyondTime
+                    ? null
+                    : () => showPlaytesterCode(context, controller),
+              ),
               const _Head('About and legal'),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -964,4 +985,45 @@ class CountryCard extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// Asks for a playtester code; a right one opens Beyond Time.
+Future<void> showPlaytesterCode(
+  BuildContext context,
+  GameController controller,
+) async {
+  final text = TextEditingController();
+  String? error;
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => AlertDialog(
+        title: const Text('Playtester code'),
+        content: TextField(
+          controller: text,
+          autofocus: true,
+          textCapitalization: TextCapitalization.characters,
+          decoration: InputDecoration(hintText: 'Code', errorText: error),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (controller.tryPlaytesterCode(text.text)) {
+                Navigator.of(ctx).pop();
+              } else {
+                set(() => error = 'That code isn\'t right.');
+              }
+            },
+            child: const Text('Open'),
+          ),
+        ],
+      ),
+    ),
+  );
+  text.dispose();
 }

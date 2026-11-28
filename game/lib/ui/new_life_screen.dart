@@ -6,6 +6,7 @@ import '../engine/lifespan.dart';
 import '../engine/world_data.dart';
 import '../game_controller.dart';
 import '../theme.dart';
+import 'era_house_screens.dart';
 import 'legend_intro.dart';
 import 'legend_look.dart';
 import 'widgets.dart';
@@ -155,10 +156,20 @@ class _NewLifeScreenState extends State<NewLifeScreen> {
                         "Make your last Legend's life your world's history",
                       ),
                     ),
-                  if (kDebugMode)
-                    TextButton(
-                      onPressed: () => widget.controller.startEraLife(),
-                      child: const Text('Ordinary 1450 life (debug)'),
+                  // Beyond Time 3A: playtesters found a house in 1450.
+                  if (widget.controller.beyondTimeOpen)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: FoundHouseCard(
+                        ribbon: 'Playtest',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => EraCharterScreen(
+                              controller: widget.controller,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   if (kDebugMode)
                     TextButton(
