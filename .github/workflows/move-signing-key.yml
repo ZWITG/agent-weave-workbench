@@ -1,0 +1,46 @@
+name: Move Relivable signing key
+
+# One-off: copies the Android signing key that players' installed copies
+# were signed with into the private ZWITG/Relivable repo as Actions
+# secrets. The key is never printed or uploaded as a file. Runs once when
+# this file is pushed, and can be re-run by hand.
+
+on:
+  push:
+    branches: [claude/bitlife-features-skills-yiz4s7]
+    paths: ['.github/workflows/move-signing-key.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore signing key from the build cache
+        uses: actions/cache/restore@v4
+        with:
+          path: game/android/relivable-signing.jks
+          key: relivable-signing-v1
+      - name: Check the key and copy it to Relivable
+        env:
+          KEYSTORE_B64: ${{ secrets.RELIVABLE_KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.RELIVABLE_KEYSTORE_PASSWORD || 'relivable' }}
+          ALIAS: ${{ secrets.RELIVABLE_KEY_ALIAS || 'relivable' }}
+          GH_TOKEN: ${{ secrets.RELIVABLE_PUBLISH_TOKEN }}
+          EXPECTED: a278fa6593c9a659dc08ad74b7a64a4a6bb8dfe86a8a2ed466a596a608cff1d8
+        run: |
+          test -n "$GH_TOKEN" || { echo "::error::RELIVABLE_PUBLISH_TOKEN secret is missing"; exit 1; }
+          ks=game/android/relivable-signing.jks
+          if [ -n "$KEYSTORE_B64" ]; then mkdir -p game/android; printf '%s' "$KEYSTORE_B64" | base64 --decode > "$ks"; fi
+          test -s "$ks" || { echo "::error::No signing key found in the cache or secrets"; exit 1; }
+          cert=$(keytool -list -v -keystore "$ks" -storepass "$PASS" -alias "$ALIAS" \
+            | grep -m1 'SHA256:' | sed 's/.*SHA256: //; s/://g' | tr 'A-F' 'a-f')
+          echo "Key fingerprint: $cert"
+          test "$cert" = "$EXPECTED" || { echo "::error::Key does not match the one players have (1.0.123)"; exit 1; }
+          base64 -w0 "$ks" | gh secret set RELIVABLE_KEYSTORE_BASE64 --repo ZWITG/Relivable
+          printf '%s' "$PASS" | gh secret set RELIVABLE_KEYSTORE_PASSWORD --repo ZWITG/Relivable
+          printf '%s' "$ALIAS" | gh secret set RELIVABLE_KEY_ALIAS --repo ZWITG/Relivable
+          rm -f "$ks"
+          echo "Signing key copied to ZWITG/Relivable."
