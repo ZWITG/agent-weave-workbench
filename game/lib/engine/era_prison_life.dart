@@ -320,3 +320,131 @@ String doEraYard(Life l, EraRules era, String id, Random rng) {
   }
   return 'Nothing happened.';
 }
+
+// ---------------- What each thing gives (for the tiles) ----------------
+
+/// What an action gives, as short chips; bad ones flagged.
+List<(String, bool)> eraYardEffects(Life l, EraRules era, String id) {
+  final style = eraPrisonStyle(l, era);
+  final m = eraInsideOf(l);
+  final galleys = style == 'galleys';
+  final debt = m?['kind'] == 'debt';
+  return switch (id) {
+    'cellmate' => [('+4 Happy', false), ('maybe +Smarts', false)],
+    'pray' => [('+3 Happy', false), ('+1 Health', false)],
+    'read' => [('+3 Smarts', false)],
+    'fit' => [('+3 Health', false), ('+1 Happy', false)],
+    'work' => galleys
+        ? [('-3 Health', true), ('1 in 5: a year off', false)]
+        : debt
+        ? [('pays off the debt', false)]
+        : [('+${_m(l, 1)} to ${_m(l, 2)}', false)],
+    'learn' => [('+2 Smarts', false), ('+1 Happy', false)],
+    'dice' => [('win or lose coins', false), ('+2 Happy', false)],
+    'trade' => [('+${_m(l, 1)} to ${_m(l, 2)}', false)],
+    'letter' => [('+3 family bond', false), ('+2 Happy', false)],
+    'bribe' => [(_m(l, _bribeCost(l, era)), false), ('about 1 in 2: a year off', false)],
+    'escape' => [
+      (galleys ? '1 in 7' : '1 in 5', false),
+      (debt ? 'fail: more debt' : 'fail: +1 year', true),
+    ],
+    'paydebt' => [('walk out today', false)],
+    'petition' => [('a chance at freedom', false)],
+    'beg' => [('+${_m(l, 1)} to ${_m(l, 2)}', false), ('-2 Happy', true)],
+    _ => const [],
+  };
+}
+
+/// A warning on risky things, or null.
+String? eraYardRisk(String id) => switch (id) {
+  'escape' => 'RISKY',
+  'trade' => '15% CAUGHT',
+  _ => null,
+};
+
+/// Whether this was already done this year.
+bool eraYardUsed(Life l, String id) => l.usedActions.contains(switch (id) {
+  'petition' => 'era_petition',
+  'beg' => 'era_beg',
+  _ => 'era_yard_$id',
+});
+
+/// How many things you have done inside this year.
+int eraYardDone(Life l) =>
+    l.usedActions
+        .where((a) => a.startsWith('era_yard_') || a == 'era_petition' || a == 'era_beg')
+        .length;
+
+/// One way out of prison, as a lock on the cell door.
+typedef EraWayOut = ({
+  String id,
+  String label,
+  String line,
+  double odds,
+  bool bad,
+  String? lock,
+});
+
+/// The ways out, each with its chance (or how far you are towards it).
+List<EraWayOut> eraWaysOut(Life l, EraRules era) {
+  final m = eraInsideOf(l);
+  if (m == null) return const [];
+  final kind = m['kind'] as String;
+  final galleys = kind == 'galleys';
+  final group = era.regionOf(l).group;
+  final debt = m['debt'] as int? ?? 0;
+  final feast = eraFeastRelease(l, era);
+  final petitionOdds =
+      (eraGraceOdds(l) * 0.6 + (l.job != null ? 0.08 : 0.0)).clamp(0.0, 1.0);
+  return [
+    if (kind == 'debt')
+      (
+        id: 'paydebt',
+        label: 'Pay what you owe',
+        line: l.money >= debt
+            ? 'You can pay it today'
+            : 'Needs ${_m(l, debt)} · you have ${_m(l, max(0, l.money))}',
+        odds: debt <= 0 ? 1.0 : (max(0, l.money) / debt).clamp(0.0, 1.0),
+        bad: false,
+        lock: eraYardLock(l, era, 'paydebt'),
+      ),
+    (
+      id: 'petition',
+      label: switch (group) {
+        'italy' || 'islands' => 'Petition for grace',
+        'england' => 'Petition for a pardon',
+        _ => 'Ask for mercy',
+      },
+      line: 'Family and guild sign it',
+      odds: petitionOdds,
+      bad: false,
+      lock: eraYardUsed(l, 'petition') ? 'Next year.' : null,
+    ),
+    if (feast != null && kind == 'prison')
+      (
+        id: 'feast',
+        label: 'Feast-day release',
+        line: feast,
+        odds: 0.25,
+        bad: false,
+        lock: 'Comes by itself',
+      ),
+    if (kind != 'debt')
+      (
+        id: 'bribe',
+        label: _words[eraPrisonStyle(l, era)]!['bribe']!.$1,
+        line: 'Needs ${_m(l, _bribeCost(l, era))}',
+        odds: 0.45,
+        bad: false,
+        lock: eraYardLock(l, era, 'bribe'),
+      ),
+    (
+      id: 'escape',
+      label: galleys ? 'Slip the chain' : 'Escape',
+      line: kind == 'debt' ? 'Risky · fail adds to the debt' : 'Risky · fail adds a year',
+      odds: galleys ? 0.15 : 0.2,
+      bad: true,
+      lock: eraYardLock(l, era, 'escape'),
+    ),
+  ];
+}

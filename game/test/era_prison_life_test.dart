@@ -86,4 +86,30 @@ void main() {
     }
     expect(freed && caught, isTrue);
   });
+
+  test('every action says what it gives, and the ways out have odds', () {
+    for (final (city, kind) in [('Florence', 'prison'), ('London', 'debt'), ('Venice', 'galleys')]) {
+      final l = heldIn(city, kind, debt: kind == 'debt' ? 20 : 0);
+      for (final p in eraYard(l, era())) {
+        for (final a in p.actions) {
+          expect(eraYardEffects(l, era(), a.id), isNotEmpty, reason: '$city ${a.id}');
+        }
+      }
+      final ways = eraWaysOut(l, era());
+      expect(ways.map((w) => w.id), contains('escape'));
+      for (final w in ways) {
+        expect(w.odds, inInclusiveRange(0, 1));
+      }
+      expect(ways.any((w) => w.id == 'paydebt'), kind == 'debt');
+    }
+  });
+
+  test('the tally counts what you did this year', () {
+    final l = heldIn('Florence', 'prison');
+    expect(eraYardDone(l), 0);
+    doEraYard(l, era(), 'pray', Random(1));
+    doEraYard(l, era(), 'read', Random(1));
+    expect(eraYardDone(l), 2);
+    expect(eraYardUsed(l, 'pray'), isTrue);
+  });
 }

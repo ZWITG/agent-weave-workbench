@@ -366,3 +366,5 @@ The first Legend, free as a prologue preview: live Leonardo's life in Renaissanc
 - Crime is easy to find: Activities has a Crime filter with "Crime and the night streets", which opens the crime page. The Me tab no longer has a law card.
 - Being held in an era life now changes the whole game, like being locked up in a modern life, in the look of that place: the Stinche's stone and candlelight, Newgate's soot and iron, the qadi's mud brick and zellige, or the galley's deck and sea.
 - The tabs, the pop-up stamps and the cell page follow the place. Activities become the prison's own yard: your cell, work, the courtyard, the grate and the door, with an escape that frees you or adds time.
+- Prison activities open with a drawn map of the place (the Stinche's floor plan, Newgate's wards, the qadi's courtyard, the galley from the side). Tap a room to jump to it. Each activity is an illustrated tile that shows what it gives and what it risks, with a chalk tally for the year.
+- The cell tab shows your years in chalk, the jailer's choice as two plates, and each way out as a lock with its chance, with the best one marked.

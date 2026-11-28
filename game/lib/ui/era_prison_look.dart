@@ -387,44 +387,85 @@ class _StripPainter extends CustomPainter {
   bool shouldRepaint(_StripPainter old) => old.style != style;
 }
 
-/// The activities while held: the places of the prison and what can be
-/// done in each, as in a modern prison's yard.
-class EraYardPanel extends StatelessWidget {
+/// The activities while held: a drawn map of the prison (tap a room to
+/// jump to it), a chalk tally of what you have done this year, then each
+/// room's things to do as illustrated tiles showing what they give and
+/// what they risk, as in a modern prison's yard.
+class EraYardPanel extends StatefulWidget {
   const EraYardPanel({super.key, required this.controller, this.scroll});
   final GameController controller;
   final ScrollController? scroll;
 
   @override
+  State<EraYardPanel> createState() => _EraYardPanelState();
+}
+
+class _EraYardPanelState extends State<EraYardPanel> {
+  final _keys = <int, GlobalKey>{};
+
+  @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
     final life = controller.life!;
     final era = eraRegistry[life.era]!;
     final style = eraPrisonStyle(life, era) ?? 'stone';
     final m = eraInsideOf(life)!;
     final look = eraPrisonLooks['prison_$style']!;
+    final places = eraYard(life, era);
     final title = switch (style) {
       'newgate' => 'The day in Newgate',
       'qadi' => 'Your days in the habs',
       'galleys' => 'At the bench',
       _ => 'What will you do inside?',
     };
+    final done = eraYardDone(life);
+    int open(EraYardPlace p) => p.actions.where((a) => eraYardLock(life, era, a.id) == null).length;
     return Container(
       color: NF.surface,
       child: ListView(
-        controller: scroll,
+        controller: widget.scroll,
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
         children: [
-          EraPrisonStrip(style: style),
-          const SizedBox(height: 10),
           Text(title, style: legendHand(look, 30)),
           Text(
             '${eraCapName(m['name'] as String)} · ${life.city} ${life.year}. A year inside is long. Pick how to spend it.',
-            style: TextStyle(fontFamily: look.bodyFont, fontSize: 14, color: NF.soft),
+            style: TextStyle(fontFamily: look.bodyFont, fontSize: 13.5, color: NF.soft),
           ),
-          const SizedBox(height: 12),
-          for (final place in eraYard(life, era))
+          const SizedBox(height: 10),
+          EraPrisonMap(
+            style: style,
+            rooms: [for (final p in places) p.title],
+            badges: [for (final p in places) open(p)],
+            onTap: (i) {
+              final ctx = _keys[i]?.currentContext;
+              if (ctx != null) {
+                Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
+              }
+            },
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Text(
+                done == 0 ? '–' : List.filled(done, 'I').join(),
+                style: legendHand(look, 24, color: look.accent),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  done == 0
+                      ? 'Nothing done yet this year'
+                      : '$done ${done == 1 ? 'thing' : 'things'} done this year · the rest wait for Age +1',
+                  style: TextStyle(fontFamily: look.bodyFont, fontSize: 12.5, color: NF.muted),
+                ),
+              ),
+            ],
+          ),
+          for (final (i, place) in places.indexed)
             if (place.actions.isNotEmpty) ...[
               Padding(
-                padding: const EdgeInsets.only(top: 6, bottom: 6),
+                key: _keys.putIfAbsent(i, GlobalKey.new),
+                padding: const EdgeInsets.only(top: 12, bottom: 6),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -444,23 +485,40 @@ class EraYardPanel extends StatelessWidget {
                   ],
                 ),
               ),
-              for (final a in place.actions)
-                _YardRow(
-                  style: style,
-                  look: look,
-                  label: a.label,
-                  about: a.about,
-                  lock: eraYardLock(life, era, a.id),
-                  onTap: () => eraRun(
-                    context,
-                    controller,
-                    a.label,
-                    (l, e, rng) => doEraYard(l, e, a.id, rng),
-                    icon: Icons.front_hand_outlined,
-                  ),
-                ),
+              LayoutBuilder(
+                builder: (context, box) {
+                  final w = (box.maxWidth - 8) / 2;
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final a in place.actions)
+                        SizedBox(
+                          width: w,
+                          child: _YardTile(
+                            style: style,
+                            look: look,
+                            id: a.id,
+                            label: a.label,
+                            effects: eraYardEffects(life, era, a.id),
+                            risk: eraYardRisk(a.id),
+                            used: eraYardUsed(life, a.id),
+                            lock: eraYardLock(life, era, a.id),
+                            onTap: () => eraRun(
+                              context,
+                              controller,
+                              a.label,
+                              (l, e, rng) => doEraYard(l, e, a.id, rng),
+                              icon: _yardIcon(a.id, style),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
             ],
-          const SizedBox(height: 8),
+          const SizedBox(height: 14),
           Text('Everything else waits until you are out.', style: legendHand(look, 20, color: NF.muted)),
         ],
       ),
@@ -470,78 +528,372 @@ class EraYardPanel extends StatelessWidget {
 
 String eraCapName(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
-class _YardRow extends StatelessWidget {
-  const _YardRow({
+IconData _yardIcon(String id, String style) => switch (id) {
+  'cellmate' => Icons.forum_outlined,
+  'pray' => style == 'qadi' ? Icons.mosque_outlined : Icons.church_outlined,
+  'read' => Icons.menu_book_outlined,
+  'fit' => style == 'galleys' ? Icons.music_note_outlined : Icons.directions_walk,
+  'work' => style == 'galleys' ? Icons.rowing : Icons.handyman_outlined,
+  'learn' => Icons.school_outlined,
+  'dice' => Icons.casino_outlined,
+  'trade' => Icons.shopping_bag_outlined,
+  'letter' => Icons.mail_outline,
+  'bribe' => Icons.payments_outlined,
+  'escape' => Icons.directions_run,
+  'paydebt' => Icons.lock_open,
+  'petition' => Icons.history_edu,
+  'beg' => Icons.front_hand_outlined,
+  _ => Icons.circle_outlined,
+};
+
+class _YardTile extends StatelessWidget {
+  const _YardTile({
     required this.style,
     required this.look,
+    required this.id,
     required this.label,
-    required this.about,
+    required this.effects,
+    required this.risk,
+    required this.used,
     required this.lock,
     required this.onTap,
   });
   final String style;
   final LegendLook look;
+  final String id;
   final String label;
-  final String about;
+  final List<(String, bool)> effects;
+  final String? risk;
+  final bool used;
   final String? lock;
   final VoidCallback onTap;
 
+  static const _bad = Color(0xFFB5462F);
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 7),
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: lock == null ? onTap : null,
-      child: Opacity(
-        opacity: lock == null ? 1 : 0.55,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
-          decoration: BoxDecoration(
-            color: look.cardTop,
-            borderRadius: BorderRadius.circular(style == 'qadi' ? 3 : 2),
-            border: Border(
-              left: BorderSide(color: look.accent, width: 4),
-              top: style == 'qadi' ? BorderSide(color: look.ink, width: 3) : BorderSide.none,
+  Widget build(BuildContext context) {
+    final border = switch (style) {
+      'newgate' => Border.all(color: NF.border, width: 2),
+      'galleys' => Border.all(color: look.ink, width: 2),
+      'qadi' => Border(
+        top: BorderSide(color: look.ink, width: 4),
+        left: BorderSide(color: look.ink.withValues(alpha: 0.3)),
+        right: BorderSide(color: look.ink.withValues(alpha: 0.3)),
+        bottom: BorderSide(color: look.ink.withValues(alpha: 0.3)),
+      ),
+      _ => Border(
+        left: BorderSide(color: look.accent, width: 4),
+        top: BorderSide(color: look.ink.withValues(alpha: 0.5)),
+        right: BorderSide(color: look.ink.withValues(alpha: 0.5)),
+        bottom: BorderSide(color: look.ink.withValues(alpha: 0.5)),
+      ),
+    };
+    final usable = lock == null;
+    return Semantics(
+      button: true,
+      label: '$label. ${lock ?? effects.map((e) => e.$1).join(', ')}',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: usable ? onTap : null,
+        child: Opacity(
+          opacity: usable ? 1 : 0.5,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 112),
+            padding: const EdgeInsets.fromLTRB(10, 9, 9, 9),
+            decoration: BoxDecoration(
+              color: look.cardTop,
+              borderRadius: style == 'galleys'
+                  ? BorderRadius.circular(10)
+                  : style == 'newgate'
+                  ? BorderRadius.circular(3)
+                  : null,
+              border: border,
             ),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
+            child: Stack(
+              children: [
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(label, style: legendHand(look, 21, color: NF.text)),
-                    Text(
-                      lock ?? about,
-                      style: TextStyle(fontFamily: look.bodyFont, fontSize: 13, color: NF.muted),
-                    ),
+                    Icon(_yardIcon(id, style), size: 26, color: look.accent),
+                    const SizedBox(height: 4),
+                    Text(label, style: legendHand(look, 19, color: NF.text)),
+                    const SizedBox(height: 5),
+                    if (lock != null && !used)
+                      Text(lock!, style: TextStyle(fontFamily: look.bodyFont, fontSize: 11.5, color: NF.muted))
+                    else
+                      Wrap(
+                        spacing: 3,
+                        runSpacing: 3,
+                        children: [
+                          for (final (t, bad) in effects)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: bad ? _bad : look.accent,
+                                borderRadius: BorderRadius.circular(7),
+                              ),
+                              child: Text(
+                                t,
+                                style: TextStyle(
+                                  fontFamily: 'Sora',
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 9.5,
+                                  color: bad ? Colors.white : NF.surface,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                decoration: BoxDecoration(
-                  color: lock == null ? look.accent : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: look.accent),
-                ),
-                child: Text(
-                  lock == null ? 'Go' : 'Wait',
-                  style: TextStyle(
-                    fontFamily: 'Sora',
-                    fontWeight: FontWeight.w700,
-                    fontSize: 11,
-                    color: lock == null ? NF.surface : look.accent,
+                if (used)
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    child: Icon(Icons.check_rounded, size: 20, color: look.accent),
+                  )
+                else if (risk != null)
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      decoration: BoxDecoration(border: Border.all(color: _bad, width: 1.5)),
+                      child: Text(
+                        risk!,
+                        style: const TextStyle(
+                          fontFamily: 'Sora',
+                          fontWeight: FontWeight.w800,
+                          fontSize: 8.5,
+                          letterSpacing: 1,
+                          color: _bad,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A drawn plan of the prison: rooms with their names and a badge for
+/// what is still open in each. The galleys are drawn from the side.
+class EraPrisonMap extends StatelessWidget {
+  const EraPrisonMap({
+    super.key,
+    required this.style,
+    required this.rooms,
+    required this.badges,
+    required this.onTap,
+  });
+  final String style;
+  final List<String> rooms;
+  final List<int> badges;
+  final ValueChanged<int> onTap;
+
+  /// Each room's box on a 342 x 190 plan, in the order of the places.
+  static List<Rect> boxes(String style) => switch (style) {
+    'newgate' => const [
+      Rect.fromLTWH(10, 10, 150, 70),
+      Rect.fromLTWH(10, 88, 96, 92),
+      Rect.fromLTWH(168, 10, 164, 70),
+      Rect.fromLTWH(114, 88, 120, 92),
+      Rect.fromLTWH(242, 88, 90, 92),
+    ],
+    'qadi' => const [
+      Rect.fromLTWH(10, 10, 150, 80),
+      Rect.fromLTWH(10, 98, 150, 80),
+      Rect.fromLTWH(168, 10, 164, 100),
+      Rect.fromLTWH(168, 118, 164, 60),
+    ],
+    'galleys' => const [
+      Rect.fromLTWH(40, 70, 170, 46),
+      Rect.fromLTWH(60, 118, 150, 34),
+      Rect.fromLTWH(256, 20, 80, 96),
+    ],
+    _ => const [
+      Rect.fromLTWH(10, 10, 110, 80),
+      Rect.fromLTWH(10, 98, 110, 80),
+      Rect.fromLTWH(128, 10, 110, 168),
+      Rect.fromLTWH(246, 10, 86, 80),
+      Rect.fromLTWH(246, 98, 86, 80),
+    ],
+  };
+
+  @override
+  Widget build(BuildContext context) => AspectRatio(
+    aspectRatio: 342 / 190,
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final s = box.maxWidth / 342;
+        final rects = boxes(style);
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: CustomPaint(painter: _MapPainter(style, rects, rooms, badges)),
+            ),
+            for (var i = 0; i < rects.length && i < rooms.length; i++)
+              Positioned(
+                left: rects[i].left * s,
+                top: rects[i].top * s,
+                width: rects[i].width * s,
+                height: rects[i].height * s,
+                child: Semantics(
+                  button: true,
+                  label: '${rooms[i]}, ${badges[i]} to do',
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onTap(i),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     ),
   );
+}
+
+class _MapPainter extends CustomPainter {
+  _MapPainter(this.style, this.rects, this.rooms, this.badges);
+  final String style;
+  final List<Rect> rects;
+  final List<String> rooms;
+  final List<int> badges;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 342, size.height / 190);
+    final look = eraPrisonLooks['prison_$style']!;
+    final accent = look.accent;
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = look.ink;
+    final faint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = look.ink.withValues(alpha: 0.5);
+    const full = Rect.fromLTWH(0, 0, 342, 190);
+    if (style == 'galleys') {
+      canvas.drawRect(full, Paint()..color = const Color(0xFF9BB4BA));
+      canvas.drawRect(const Rect.fromLTWH(0, 118, 342, 72), Paint()..color = const Color(0xFF4D6B73));
+      // The port on the horizon.
+      canvas.drawPath(
+        Path()
+          ..moveTo(266, 60)
+          ..lineTo(290, 30)
+          ..lineTo(314, 60)
+          ..close(),
+        Paint()..color = const Color(0xFF7A8F88),
+      );
+      canvas.drawRect(const Rect.fromLTWH(272, 60, 40, 44), Paint()..color = const Color(0xFFCDBB96));
+      // The hull, the sail and the oars.
+      canvas.drawPath(
+        Path()
+          ..moveTo(14, 92)
+          ..lineTo(244, 92)
+          ..lineTo(222, 134)
+          ..lineTo(40, 134)
+          ..close(),
+        Paint()..color = const Color(0xFF4A301C),
+      );
+      canvas.drawPath(
+        Path()
+          ..moveTo(120, 92)
+          ..lineTo(120, 20)
+          ..lineTo(190, 84)
+          ..close(),
+        Paint()..color = const Color(0xFFEFE1C0),
+      );
+      final oar = Paint()
+        ..color = const Color(0xFF2A1A0D)
+        ..strokeWidth = 3;
+      for (var x = 50.0; x <= 190; x += 20) {
+        canvas.drawLine(Offset(x, 100), Offset(x - 12, 150), oar);
+      }
+    } else {
+      canvas.drawRect(full, Paint()..color = look.cardBottom);
+      canvas.drawRect(full.deflate(1.5), line..strokeWidth = 3);
+      line.strokeWidth = 2;
+      for (final r in rects) {
+        canvas.drawRect(r, Paint()..color = look.cardTop);
+        canvas.drawRect(r, line);
+      }
+      // Furniture: bunks, a well or a fig tree, bars, benches.
+      switch (style) {
+        case 'newgate':
+          for (var y = 100.0; y < 176; y += 12) {
+            canvas.drawLine(Offset(120, y), Offset(228, y), faint);
+          }
+          canvas.drawCircle(const Offset(300, 150), 16, Paint()..color = accent.withValues(alpha: 0.15));
+        case 'qadi':
+          canvas.drawCircle(const Offset(270, 64), 22, Paint()..color = const Color(0xFF5D6B3A).withValues(alpha: 0.6));
+          canvas.drawLine(const Offset(270, 64), const Offset(270, 96), line);
+          for (var x = 20.0; x < 150; x += 26) {
+            canvas.drawRect(Rect.fromLTWH(x, 30, 18, 8), faint);
+          }
+        default:
+          for (var y = 22.0; y < 50; y += 10) {
+            canvas.drawLine(Offset(18, y), Offset(40, y), faint);
+            canvas.drawLine(Offset(60, y), Offset(82, y), faint);
+          }
+          canvas.drawCircle(const Offset(183, 120), 14, faint);
+          canvas.drawLine(const Offset(183, 106), const Offset(183, 96), faint);
+          for (var x = 276.0; x <= 304; x += 14) {
+            canvas.drawLine(Offset(x, 30), Offset(x, 70), faint);
+          }
+      }
+    }
+    // Names and badges.
+    for (var i = 0; i < rects.length && i < rooms.length; i++) {
+      final r = rects[i];
+      final dark = style == 'galleys';
+      final tp = TextPainter(
+        text: TextSpan(
+          text: rooms[i],
+          style: TextStyle(
+            fontFamily: style == 'newgate' ? look.bodyFont : 'Caveat',
+            fontWeight: style == 'newgate' ? FontWeight.w400 : FontWeight.w700,
+            fontSize: style == 'newgate' ? 12 : 16,
+            color: dark ? const Color(0xFF2A1A0D) : accent,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+        maxLines: 2,
+      )..layout(maxWidth: r.width - 12);
+      tp.paint(
+        canvas,
+        style == 'galleys'
+            ? Offset(r.left + 4, r.top - tp.height + 2)
+            : Offset(r.left + 6, r.bottom - tp.height - 4),
+      );
+      final n = badges[i];
+      final c = Offset(r.right - 10, r.top + 10);
+      canvas.drawCircle(c, 9, Paint()..color = n == 0 ? look.ink : accent);
+      final bp = TextPainter(
+        text: TextSpan(
+          text: '$n',
+          style: TextStyle(
+            fontFamily: 'Sora',
+            fontWeight: FontWeight.w800,
+            fontSize: 10,
+            color: style == 'qadi' ? const Color(0xFFF3E2BD) : const Color(0xFF1D1A16),
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      bp.paint(canvas, c - Offset(bp.width / 2, bp.height / 2));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MapPainter old) =>
+      old.style != style || old.badges.join() != badges.join();
 }
 
 /// The window of the cell (bars and the moon; a carved lattice in the
@@ -558,14 +910,17 @@ class EraCellWindow extends StatelessWidget {
     child: Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        SizedBox(
-          width: 180,
-          height: 124,
-          child: CustomPaint(painter: _WindowPainter(style)),
+        Flexible(
+          child: SizedBox(
+            width: 180,
+            height: 124,
+            child: CustomPaint(painter: _WindowPainter(style)),
+          ),
         ),
+        if (served >= 0) ...[
         const SizedBox(width: 18),
         Text(
-          served <= 0 ? '|' : List.filled(served, '|').join(),
+          served == 0 ? '|' : List.filled(served, '|').join(),
           style: TextStyle(
             fontFamily: 'Caveat',
             fontWeight: FontWeight.w700,
@@ -574,6 +929,7 @@ class EraCellWindow extends StatelessWidget {
             color: NF.soft,
           ),
         ),
+        ],
       ],
     ),
   );
@@ -586,6 +942,7 @@ class _WindowPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final r = Offset.zero & size;
+    canvas.clipRect(r);
     if (style == 'galleys') {
       canvas.drawRect(
         r,
